@@ -88,7 +88,7 @@ h1{font-size:clamp(28px,3vw,42px);margin:16px 0 10px}
 .file .edit{width:calc(100% - 12px);margin-left:12px}
 #sourceView{max-height:55vh;overflow:auto;border:1px solid #dce4e0;border-radius:8px;margin-top:10px;overscroll-behavior:contain}
 .line{display:flex;align-items:flex-start;min-height:23px;font:14px/23px Consolas,monospace;padding:0 8px 0 0;border-inline:2px solid transparent}
-.line:before{content:attr(data-line);min-width:4ch;color:#788682;text-align:right;background:#f4f6f5;padding-right:10px;margin-right:12px;user-select:none}
+.line:before{content:attr(data-line);min-width:4ch;color:#788682;text-align:right;background:#f4f6f5;padding-right:10px;margin-right:24px;user-select:none}
 .line code{white-space:pre-wrap;tab-size:4;flex:1;min-width:0;font:inherit}
 .line.active{background:#e1f6e9;border-color:#12856a}
 .line.begin{border-top:2px solid #12856a;border-radius:6px 6px 0 0}
@@ -117,13 +117,26 @@ aside header{gap:8px}
  .line code{min-width:65%}
  .line .unit{margin-left:auto}
 }
+.line{position:relative}
+.dot,.dotKey{display:inline-grid;place-items:center;vertical-align:middle}
+.dot{position:absolute;left:calc(4ch + 10px);top:0;width:23px;height:23px;padding:0;background:transparent;font:inherit;border-radius:5px}
+.dot:hover,.dot:focus-visible{background:#cce0de;outline:1px solid #477776}
+.dot:before,.dotKey:before{content:'';box-sizing:border-box;display:block;width:11px;height:11px;border-radius:50%;background:#007855}
+[data-unit=none]:before{border:2px solid #b64b12;background:#fff6e9}
+[data-unit=unknown]:before{content:'?';background:#526271;color:white;font:bold 10px/12px system-ui;text-align:center;width:13px;height:13px}
+#unitScope{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:13px;color:#445654}
+#unitScope .dotKey{margin-left:7px}
+@media(max-width:900px){.dot{height:19px}.line code{min-width:55%}}
 </style>
 <main id="lesson">
 <nav id="links"></nav><h1 id="title"></h1><p id="why"></p>
 <div class="row" style="margin-top:24px"><div id="before"><small>− Before</small></div><div id="after"><small>+ After</small></div></div>
 <h2>How it works</h2><div id="flow"></div><div id="detail" hidden></div>
 <section id="map" hidden>
-<header><h2 id="scope"></h2><span id="unitScope" hidden>Unit tests in this PR</span><button id="all">All changes</button></header>
+<header><h2 id="scope"></h2><span id="unitScope" hidden>Unit tests in this PR
+<i class="dotKey" aria-hidden="true"></i>Found
+<i class="dotKey" data-unit="none" aria-hidden="true"></i>None
+<i class="dotKey" data-unit="unknown" aria-hidden="true"></i>Unknown</span><button id="all">All changes</button></header>
 <div id="panes"><div id="edits"></div><article id="patch" aria-live="polite"></article></div>
 </section>
 <h2 id="criteria">Jira checks</h2><div id="checks"></div>
@@ -335,6 +348,12 @@ function wireChanges(d){
      const fn=declarations.get(n)
      if(fn){
        const badge=unitBadge(row,fn,true)
+       const dot=add(row,'button','')
+       dot.className='dot'
+       dot.dataset.unit=fn.tests==null?'unknown':fn.tests.length?'found':'none'
+       dot.title=fn.symbol+'() · '+badge.textContent+' in this PR'
+       dot.setAttribute('aria-label',dot.title+' · Show unit test details')
+       dot.onclick=()=>badge.click()
        badge.onclick=()=>{
          const old=patch.querySelector('.fnbar')
          const same=old?.dataset.line===String(n)
