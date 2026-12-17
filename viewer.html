@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR walkthrough</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6f0;color:#182f31;font:16px/1.5 system-ui;display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,29vw);overflow-wrap:anywhere}
+main{padding:4vw;max-width:1150px;margin:auto;width:100%}
+nav,.row,header,footer{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+a{color:#08685e;text-underline-offset:4px}
+nav>*{border:1px solid #cad5cd;border-radius:24px;padding:4px 14px;font-size:14px}
+h1{font-size:clamp(32px,3.3vw,56px);letter-spacing:-.045em;line-height:1.08;margin:26px 0 16px}
+h2,small{font:700 12px monospace;letter-spacing:.1em;text-transform:uppercase}
+h2{margin:28px 0 12px}
+p{margin:8px 0}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:none;border-radius:10px;background:#0b645b;color:white;padding:10px 16px}
+button:disabled{opacity:.5}
+.row{align-items:stretch}
+.row>*{flex:1;min-width:0;border-radius:14px;padding:20px}
+#before{background:#f9e2d6;color:#813921}
+#after{background:#ceefde;color:#105340}
+strong{display:block;font-size:20px}
+#flow{display:grid;grid-template-columns:repeat(var(--steps,3),minmax(0,1fr));gap:24px}
+.step{background:white;color:inherit;text-align:left;border:1px solid #d6dcd7;padding:16px;position:relative;display:flex;flex-direction:column;gap:9px}
+.step:hover,.step[aria-pressed=true]{outline:2px solid #098578}
+.step:not(:last-child):after{content:'→';position:absolute;right:-23px;top:41%;font-size:20px}
+.step small{color:#12665c;background:#ddf4ea;padding:6px 10px;border-radius:20px}
+.step small{display:flex;align-items:center;justify-content:space-between}
+.step svg{height:30px;width:30px}
+.step span,#why{color:#465b59}
+#detail{border-left:3px solid #098578;padding:8px 18px;margin-top:16px}
+details{padding:12px 0;border-top:1px solid #cdd7d0}
+summary{cursor:pointer}
+summary b{font:600 13px monospace;color:#994915;margin-right:14px}
+summary b.ok{color:#096552}
+aside{background:white;border-left:1px solid #dae0d9;padding:24px;position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:14px}
+#log{flex:1;overflow:auto;white-space:pre-wrap}
+#log p{padding:12px;border-radius:12px;background:#f5f5f1}
+#log .user{background:#def2ed;margin-left:16px}
+#quote{background:#fff0cc;border-radius:10px;padding:10px;max-height:110px;overflow:auto;white-space:pre-wrap}
+#clear{float:right;background:transparent;color:inherit;padding:0 6px}
+textarea{width:100%;resize:vertical;padding:12px;border-radius:12px;border:1px solid #a2b4ac}
+footer{justify-content:space-between}
+#state,footer span{font-size:13px;color:#526766}
+::selection{background:#ffdc80;color:#102f2c}
+@media(max-width:900px){body{display:block}aside{height:48dvh;bottom:0;top:auto;padding:12px;gap:6px;box-shadow:0 -3px 20px #142e3014}textarea{height:54px}#quote{max-height:58px}#flow{grid-template-columns:1fr}.step:not(:last-child):after{content:'↓';top:100%;right:50%}.row>*{padding:12px}strong{font-size:17px}}
+</style>
+<main id="lesson">
+<nav id="links"></nav><h1 id="title"></h1><p id="why"></p>
+<div class="row" style="margin-top:24px"><div id="before"><small>− Before</small></div><div id="after"><small>+ After</small></div></div>
+<h2>How it works</h2><div id="flow"></div><div id="detail" hidden></div>
+<h2>Jira checks</h2><div id="checks"></div>
+</main>
+<aside>
+<header><strong>Ask Claude</strong><span id="state" role="status">Connecting…</span><button id="retry" hidden>Retry</button></header>
+<div id="log" role="log">Highlight text or choose a step, then ask about it.</div>
+<div id="quote" hidden><button id="clear" aria-label="Clear selection">×</button><span id="selection"></span></div>
+<form id="form"><textarea id="question" required maxlength="4000" placeholder="What happens if…?" aria-label="Question"></textarea>
+<footer><span>Shares lesson with Claude</span><button id="ask" disabled>Ask ↗</button></footer></form>
+</aside>
+<script>
+const $=id=>document.getElementById(id)
+const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
+const link=(parent,text,url)=>{
+ if(!/^https?:\/\//i.test(url))return add(parent,'span',text)
+ const a=add(parent,'a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer'
+}
+async function api(path,body={}){
+ const r=await fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+location.hash.slice(1)},body:JSON.stringify(body)})
+ const obj=await r.json()
+ if(!r.ok)throw Error(obj.error||'Open the complete link from the launcher.')
+ return obj
+}
+let busy=false
+function status(state){
+ $('state').textContent=state
+ $('retry').hidden=state==='Connected'
+ $('ask').disabled=busy||state!=='Connected'
+}
+function select(text){
+ $('selection').textContent=text.slice(0,6000)
+ $('quote').hidden=!text
+}
+$('clear').onclick=()=>select('')
+document.addEventListener('selectionchange',()=>{
+ const s=getSelection()
+ if(!s.isCollapsed && $('lesson').contains(s.anchorNode) && $('lesson').contains(s.focusNode) && s.toString().trim()){
+ const section=s.anchorNode.parentElement.closest('.step,details,#detail,#before,#after')
+ select((section?section.innerText.split('\n')[0]+' · ':'')+s.toString().trim())
+ }
+})
+function draw(parent,icon){
+ const paths={
+  send:'M3 3L22 12 3 21 6 12Z M6 12H15',
+  lookup:'M17 10A7 7 0 1 1 3 10A7 7 0 1 1 17 10 M15 15L21 21',
+  decision:'M12 2L22 12 12 22 2 12Z M10 9Q12 6 14 9Q15 11 12 12V13 M12 16h.1',
+  storage:'M3 6C3 1 21 1 21 6S3 11 3 6V18C3 23 21 23 21 18V6 M3 12C3 17 21 17 21 12',
+  process:'M3 6H21M3 12H21M3 18H21 M7 4V8M16 10V14M9 16V20',
+  result:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M7 12L11 16 17 9',
+  event:'M14 2L4 14H11L10 22 20 10H13Z'
+ }
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ const path=document.createElementNS(svg.namespaceURI,'path')
+ svg.setAttribute('viewBox','0 0 24 24')
+ svg.setAttribute('aria-hidden','true')
+ path.setAttribute('d',Object.hasOwn(paths,icon)?paths[icon]:paths.process)
+ path.setAttribute('fill','none')
+ path.setAttribute('stroke','currentColor')
+ path.setAttribute('stroke-width','1.6')
+ path.setAttribute('stroke-linejoin','round')
+ svg.append(path);parent.append(svg)
+}
+function render({data:d,state}){
+ status(state)
+ document.title=$('title').textContent=d.title
+ for(const item of [d.pr,...d.jira])link($('links'),item.label,item.url)
+ $('why').textContent='Why? '+d.why
+ for(const id of ['before','after'])add($(id),'strong',d[id])
+ $('flow').style.setProperty('--steps',d.steps.length)
+ d.steps.forEach((s,i)=>{
+ const b=add($('flow'),'button','');b.className='step'
+ draw(add(b,'small',String(i+1).padStart(2,'0')),s.icon);add(b,'b',s.title);add(b,'span',s.caption)
+ b.onclick=()=>{
+ if(!getSelection().isCollapsed && b.contains(getSelection().anchorNode))return
+ for(const el of $('flow').children)el.setAttribute('aria-pressed',el===b)
+ const box=$('detail');box.hidden=false;box.replaceChildren()
+ link(box,s.file,s.url);add(box,'p',s.detail)
+ select('Step '+(i+1)+' · '+s.title+' · '+s.file)
+ }
+ })
+ for(const c of d.checks){
+ const el=add($('checks'),'details',''),sum=add(el,'summary','')
+ const badge=add(sum,'b',c.status);if(c.status==='supported')badge.className='ok'
+ sum.append(c.criterion);add(el,'p',c.evidence)
+ }
+}
+const offline=e=>status(e.message)
+api('lesson').then(render).catch(offline)
+setInterval(()=>api('status').then(r=>status(r.state)).catch(offline),5000)
+$('retry').onclick=async()=>{
+ try{const r=await api('retry');status(r.state);if(r.state==='Connected')add($('log'),'p','New session. Earlier messages are no longer in Claude’s context.')}catch(e){offline(e)}
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault()
+ const question=$('question').value.trim(),selection=$('selection').textContent
+ if(!question||$('ask').disabled)return
+ busy=true;$('ask').disabled=true
+ const log=$('log')
+ add(log,'p',(selection?'“'+selection+'”\n':'')+question).className='user'
+ const msg=add(log,'p','Thinking…');log.scrollTop=log.scrollHeight
+ $('question').value='';select('')
+ try{msg.textContent=(await api('ask',{selection,question})).answer}
+ catch(err){msg.textContent=err.message;$('question').value=question;select(selection)}
+ finally{busy=false;log.scrollTop=log.scrollHeight;api('status').then(r=>status(r.state)).catch(offline)}
+}
+</script></html>

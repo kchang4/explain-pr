@@ -1,0 +1,4 @@
+interface:
+  display_name: "Explain a PR"
+  short_description: "Walk through a PR using its Jira task and code changes"
+  default_prompt: "Use $explain-pr to walk me through this PR and its linked Jira task as if I am new to the codebase."

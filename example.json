@@ -1,0 +1,55 @@
+{
+  "title": "Keep a retry from charging twice",
+  "pr": {
+    "label": "PR #42",
+    "url": "https://example.org/pull/42"
+  },
+  "jira": [
+    {
+      "label": "PAY-18",
+      "url": "https://example.org/browse/PAY-18"
+    }
+  ],
+  "why": "A timeout can hide a successful payment. Shoppers retry because they never saw the receipt.",
+  "before": "Two clicks → two charges",
+  "after": "Two clicks → one charge",
+  "steps": [
+    {
+      "title": "Send the order",
+      "caption": "Reuse the order ID on retry.",
+      "file": "checkout.ts · submit",
+      "url": "",
+      "detail": "Order 84 carries the same ID even if the first response times out.",
+      "icon": "send"
+    },
+    {
+      "title": "Check for a receipt",
+      "caption": "Look up the order before charging.",
+      "file": "payments.ts · pay",
+      "url": "",
+      "detail": "A stored receipt ends the request early. If none exists, charge the card and save the receipt.",
+      "icon": "lookup"
+    },
+    {
+      "title": "Return the result",
+      "caption": "Show the original receipt again.",
+      "file": "api.ts · respond",
+      "url": "",
+      "detail": "Both requests return the same receipt number. The second skips the payment provider.",
+      "icon": "result"
+    }
+  ],
+  "checks": [
+    {
+      "status": "supported",
+      "criterion": "Retry after a timeout",
+      "evidence": "pay.test.ts asserts one charge for two sequential requests. Test run unverified."
+    },
+    {
+      "status": "unknown",
+      "criterion": "Simultaneous requests",
+      "evidence": "Two lookups might both miss. No concurrency test was supplied."
+    }
+  ],
+  "notes": "Fictional example. The old handler charged on every call. The new handler calls receipts.find(orderId) before provider.charge. Storage guarantees are unknown."
+}
