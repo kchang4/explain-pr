@@ -30,6 +30,31 @@ export function start(data, createChild=launch){
         c.steps.some(id=>!ids.has(id))||typeof c.diff!=='string'))
       throw Error('Invalid workflow mapping. Check step IDs and change entries.')
   }
+  for(const c of data.changes??[]){
+    if(c.functionId===undefined) continue
+    const fn=data.functions?.[c.functionId]
+    if(!fn || fn.file!==c.file || fn.symbol!==c.symbol || !fn.symbol ||
+       (fn.tests!==null && (!Array.isArray(fn.tests) ||
+        fn.tests.some(t=>!t?.name || !t.file || !t.lines) ||
+        new Set(fn.tests.map(t=>JSON.stringify([t.file,t.lines,t.name]))).size!==fn.tests.length)))
+      throw Error('Invalid function or duplicate unit test. Check functionId and test locations.')
+  }
+  const lengths=new Map()
+  for(const c of data.changes??[]){
+    const side=c.side??'head'
+    const text=data.files?.[c.file]?.[side]
+    if(text===undefined)continue
+    const range=/^(\d+)(?:[-–](\d+))?$/.exec(c.lines)
+    const key=side+':'+c.file
+    if(typeof text!=='string'||!['head','base'].includes(side)||!range)throw Error('Invalid source range')
+    if(!lengths.has(key))lengths.set(key,text.replace(/\r?\n$/,'').split('\n').length)
+    const first=Number(range[1]),last=Number(range[2]??range[1])
+    const line=data.functions?.[c.functionId]?.line
+    if(first<1||last<first||last>lengths.get(key)||
+       (line!==undefined&&(!Number.isInteger(line)||line<1||line>lengths.get(key))))
+      throw Error('Invalid source range for '+c.file)
+  }
+  const {files,...chatLesson}=data
   const token=randomBytes(24).toString('hex')
   let child, pending, state, origin, first
   function end(message){
@@ -81,7 +106,7 @@ export function start(data, createChild=launch){
       if(!question?.trim()||typeof selection!=='string') throw Error()
       if(!child) return send(503,{error:state})
       if(pending) return send(409,{error:'Wait for the current reply.'})
-      const content=JSON.stringify({lesson:first?data:undefined,selection,question})
+      const content=JSON.stringify({lesson:first?chatLesson:undefined,selection,question})
       first=false
       const timer=setTimeout(()=>end('Reply timed out. Retry to start a new chat.'),120000)
       pending=(code,obj)=>{clearTimeout(timer);pending=null;send(code,obj)}

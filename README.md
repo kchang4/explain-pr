@@ -2,7 +2,7 @@
 
 Open a pull request with no background. See what changes for one concrete case, why Jira asks for it, and how the code gets there. Select a step or highlight text to ask Claude a follow-up.
 
-![Fictional payment retry walkthrough with a selected step and simulated chat connection](preview.png)
+![Fictional payment retry walkthrough with a selected step and inline unit-test badge](preview.png)
 
 ## Install
 
@@ -18,10 +18,10 @@ For Codex, use `~/.codex/skills/explain-pr` as the destination. In a new session
 
 ## Try the viewer
 
-From the repository folder, run `node serve.mjs example.json` and open the complete link printed in your terminal. Select **Check for a receipt** to filter the edits. Choose **Return an existing receipt** to see the diff and highlight both affected workflow steps. Use **All changes** to explore from the code side. Highlight a line and ask “What if both requests arrive together?” Highlight another phrase to continue. Run `claude auth login` if prompted, then click Retry. Stop the server with Ctrl+C.
+From the repository folder, run `node serve.mjs example.json` and open the complete link printed in your terminal. Select **Check for a receipt** to filter the edits. Open **payments.ts** to scroll through the full file. Choose **Return an existing receipt** to see the diff and highlight both affected workflow steps. Use **All changes** to explore from the code side. Select **4 unit tests** beside **pay()** to inspect individual cases. Badges count distinct direct unit tests added or changed in the PR. All edits to the same function share one count. A zero applies only to this diff. Unknown means the evidence was incomplete. Highlight a line, right-click **Ask Claude**, then ask “What if both requests arrive together?” Highlight another phrase to continue. Run `claude auth login` if prompted, then click Retry. Stop the server with Ctrl+C.
 
 The host assistant builds the lesson from Jira and the diff. The viewer reads that JSON and keeps one Claude Code process per server. Every tab on the same link shares that session. Reloading clears the visible transcript. Restarting Claude loses the conversation.
 
-Keep the loopback URL private. The first question sends the lesson, including notes, to Claude. Later turns send the selection and question on the same stream. Normal Claude usage limits and charges apply. Chat has no repository tools. Keep confidential data out unless approved for Claude. Delete temporary lessons when finished.
+Keep the loopback URL private. Open **Ask Claude** to chat. Dock the panel left, right or bottom. Minimize it to keep reading without ending the session. The first question sends the lesson, including notes and diffs, to Claude. Full file snapshots stay in the viewer unless you select their text for a question. Later turns send the selection and question on the same stream. Normal Claude usage limits and charges apply. Chat has no repository tools. Keep confidential data out unless approved for Claude. Delete temporary lessons when finished.
 
 Run `node --test session.test.mjs` to check Jira gating, local access controls and conversation continuity with a simulated child process.

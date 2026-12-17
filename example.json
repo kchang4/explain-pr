@@ -54,54 +54,95 @@
       "evidence": "Two lookups might both miss. No concurrency test was supplied."
     }
   ],
-  "notes": "Fictional example. The old handler charged on every call. The new handler calls receipts.find(orderId) before provider.charge. Storage guarantees are unknown.",
+  "notes": "Fictional example. The old handler charged on every call. The new handler calls receipts.find(orderId) before provider.charge. Storage guarantees are unknown. The four fictional pay unit tests use mocked storage and charging.",
   "changes": [
     {
       "file": "checkout.ts",
       "symbol": "submit",
-      "lines": "18",
+      "lines": "4",
       "summary": "Send the same order ID",
       "steps": [
         "submit"
       ],
       "diff": "- return pay(cart)\n+ return pay(cart, order.id)",
-      "url": ""
+      "url": "",
+      "functionId": "checkout.submit"
     },
     {
       "file": "payments.ts",
       "symbol": "pay",
-      "lines": "24–25",
+      "lines": "4–5",
       "summary": "Return an existing receipt",
       "steps": [
         "lookup",
         "respond"
       ],
       "diff": "+ const saved = await receipts.find(orderId)\n+ if (saved) return saved",
-      "url": ""
+      "url": "",
+      "functionId": "payments.pay"
     },
     {
       "file": "payments.ts",
       "symbol": "pay",
-      "lines": "27–29",
+      "lines": "7–9",
       "summary": "Save after charging",
       "steps": [
         "lookup"
       ],
       "diff": "- return provider.charge(cart)\n+ const receipt = await provider.charge(cart)\n+ await receipts.save(orderId, receipt)\n+ return receipt",
-      "url": ""
-    },
-    {
-      "file": "pay.test.ts",
-      "symbol": "retry",
-      "lines": "40–42",
-      "summary": "Verify one charge on retry",
-      "steps": [
-        "submit",
-        "lookup",
-        "respond"
-      ],
-      "diff": "+ await pay(cart, id)\n+ await pay(cart, id)\n+ expect(charge).toHaveBeenCalledTimes(1)",
-      "url": ""
+      "url": "",
+      "functionId": "payments.pay"
     }
-  ]
+  ],
+  "functions": {
+    "checkout.submit": {
+      "file": "checkout.ts",
+      "symbol": "submit",
+      "tests": [],
+      "line": 3
+    },
+    "payments.pay": {
+      "file": "payments.ts",
+      "symbol": "pay",
+      "tests": [
+        {
+          "name": "Charge once across retries",
+          "file": "pay.test.ts",
+          "lines": "40–42",
+          "url": "",
+          "diff": "+ await pay(cart, id)\n+ await pay(cart, id)\n+ expect(charge).toHaveBeenCalledTimes(1)"
+        },
+        {
+          "name": "Return a saved receipt",
+          "file": "pay.test.ts",
+          "lines": "46–47",
+          "url": "",
+          "diff": "+ receipts.find.mockResolvedValue(receipt)\n+ expect(await pay(cart, id)).toEqual(receipt)"
+        },
+        {
+          "name": "Store a successful charge",
+          "file": "pay.test.ts",
+          "lines": "51–52",
+          "url": "",
+          "diff": "+ await pay(cart, id)\n+ expect(receipts.save).toHaveBeenCalledWith(id, receipt)"
+        },
+        {
+          "name": "Skip the provider on a cache hit",
+          "file": "pay.test.ts",
+          "lines": "56–58",
+          "url": "",
+          "diff": "+ receipts.find.mockResolvedValue(receipt)\n+ await pay(cart, id)\n+ expect(charge).not.toHaveBeenCalled()"
+        }
+      ],
+      "line": 3
+    }
+  },
+  "files": {
+    "checkout.ts": {
+      "head": "import { pay } from './payments'\n\nexport function submit(cart, order) {\n return pay(cart, order.id)\n}"
+    },
+    "payments.ts": {
+      "head": "import { receipts, provider } from './services'\n\nexport async function pay(cart, orderId) {\n const saved = await receipts.find(orderId)\n if (saved) return saved\n\n const receipt = await provider.charge(cart)\n await receipts.save(orderId, receipt)\n return receipt\n}"
+    }
+  }
 }

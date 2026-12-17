@@ -24,9 +24,20 @@ Use [example.json](example.json) beside this file as the exact data shape. Repla
 
 ## Connect the workflow to the diff
 
-- Give each step a unique string id. Inventory the PR by changed hunk, including tests. Group adjacent edits only when they serve the same purpose. Create one entry in changes per logical edit. Include the path, symbol, exact line range, short outcome, revision permalink and a compact verbatim diff with +/- prefixes. Use head lines for additions and base lines for deletions. For binary or unavailable snippets leave diff empty and explain the limitation. Never invent code or line numbers.
+- Give each step a unique string id. Inventory the PR by changed hunk. Keep test files out of changes and workflow counts. Attach unit tests to functions as described below. Group adjacent edits only when they serve the same purpose. Create one entry in changes per logical edit. Include the path, symbol, exact line range, short outcome, revision permalink and a compact verbatim diff with +/- prefixes. Use head lines for additions and base lines for deletions. For binary or unavailable snippets leave diff empty and explain the limitation. Never invent code or line numbers.
 - Put all affected step IDs in each change’s steps array. Verify each connection using the call path, data flow or assertion. A shared helper can affect multiple steps. Distinguish edits within the same file. Use an empty array for unrelated work and explain it in the summary. Leave unchanged workflow context without edits. Check coverage against the changed-file list before launching.
 - The viewer derives both directions from this mapping. Point the reviewer to a revealing change that they can select to trace its effect.
+
+### Supply complete files
+
+- For each authorized text file, read its entire content at the pinned PR head. Store it once as files[path].head, preserving all newlines. Prefer generating JSON from retrieved source programmatically. For deletion-only hunks provide files[path].base at the comparison base and set side to base on those changes. Use head for replacements. Omit inaccessible, sensitive or binary snapshots and explain the limitation. The viewer falls back to the diff.
+- Set lines to a single positive number or inclusive range such as 77–86 within the chosen snapshot. Split disconnected ranges. Check each against the source. Record the function declaration's one-based line in functions[id].line for inline badges. Use a distinct ID for a different revision. Full files remain in the local viewer. Chat receives the lesson without files, plus questions and selections.
+
+### Annotate functions with unit tests
+
+- Separate edits by function. For every changed function, assign a unique functionId scoped by path and qualified symbol (include declaration line for overloads). Reuse it across hunks of that function. In functions, key each record by this ID and match file and symbol exactly to its edits. Omit functionId on non-function edits.
+- Count distinct unit cases added or modified in this PR that isolate the function and assert its behavior. Verify the target and assertions from source. Exclude indirect callers, system, integration and end-to-end suites, fixtures and helpers. Count each declared case once per function, regardless of assertion or invocation count. Never infer a count from the PR description, filename or workflow membership.
+- Store each case in tests with name, file, lines, url and a short verbatim diff. Use [] when the inspected diff contains no matching unit tests and null when the evidence is incomplete. The badge counts cases, independent of execution results. Report verification separately. Keep other test categories out of the walkthrough's change list and annotations.
 
 For an explicit viewer navigation test on a PR without Jira, use only PR evidence. Set preview to true, jira to an empty array and pass --navigation-test after the JSON path. This displays a labeled test and never establishes Jira coverage. Keep the Jira requirement for actual walkthroughs.
 
@@ -34,4 +45,4 @@ For an explicit viewer navigation test on a PR without Jira, use only PR evidenc
 
 Use the installed skill folder containing this file. Start `node "<skill folder>/serve.mjs" "<absolute path to JSON>"` as a long-lived background process, preserving stdout privately. Give the reviewer the full printed loopback link including its fragment. Keep the process running during the review. Report how to stop it. Never publish the walkthrough or commit its data. Only use material authorized for Claude, since questions send the lesson and selected context to Claude Code.
 
-Keep chat beside the walkthrough. If Claude is unavailable, explain the status and sign-in or retry action. Do not substitute a static summary or claim chat is live. In the handoff, give the link and one useful selection to explore. Skip a second prose walkthrough.
+Leave the Ask Claude drawer minimized until the user opens it. If Claude is unavailable, explain the status and sign-in or retry action. Do not substitute a static summary or claim chat is live. In the handoff, give the link and one useful selection to explore. Skip a second prose walkthrough.

@@ -61,19 +61,79 @@ footer{justify-content:space-between}
 .minus{background:#ffe9e1;color:#842e16}
 .step em{font:13px system-ui;color:#08685e;margin-top:auto}
 @media(max-width:900px){#panes{display:flex;flex-direction:column}#patch{width:100%}#edits{max-height:170px}html{scroll-padding-bottom:48dvh}}
+.unit{display:inline-flex;align-items:center;gap:6px;color:#085945;background:#d7f4e5;font:600 12px system-ui;padding:5px 9px;border-radius:15px;white-space:nowrap}
+.unit.empty{background:#edf0f3;color:#455265}
+.unit::before{content:'⚗';font:16px/1 system-ui}
+.edit .unit{float:right;margin-left:5px}
+.edit{display:flow-root}
+.fnbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between;margin:10px 0 0;padding:8px;background:#f4f6f8;border-radius:8px}
+.fnbar code{font-weight:bold}
+.fnbar button:after{content:'▾'}
+.fnbar button[aria-expanded=true]:after{content:'▴'}
+#unitList{font-size:14px}
+#unitList details{padding:7px 0}
+#unitList pre{font-size:12px}
+#patch .source{font-size:13px}
+#patch>pre{margin-top:5px}
+body{display:block;padding-bottom:90px}
+main{max-width:1560px;padding:2.5vw 4vw}
+h1{font-size:clamp(28px,3vw,42px);margin:16px 0 10px}
+#panes{grid-template-columns:minmax(250px,28%) minmax(0,1fr)}
+#edits{max-height:65vh}
+.file{padding:0;border:none;margin:0 0 8px}
+.file>summary{background:#dfeae5;padding:12px;font-weight:650;border-radius:9px}
+.file>summary span{float:right;font-size:13px}
+.file>summary small{display:block;text-transform:none;letter-spacing:0;font-weight:400;margin-left:18px}
+.file[open]>summary{background:#164c48;color:white;margin-bottom:6px}
+.file .edit{width:calc(100% - 12px);margin-left:12px}
+#sourceView{max-height:55vh;overflow:auto;border:1px solid #dce4e0;border-radius:8px;margin-top:10px;overscroll-behavior:contain}
+.line{display:flex;align-items:flex-start;min-height:23px;font:14px/23px Consolas,monospace;padding:0 8px 0 0;border-inline:2px solid transparent}
+.line:before{content:attr(data-line);min-width:4ch;color:#788682;text-align:right;background:#f4f6f5;padding-right:10px;margin-right:12px;user-select:none}
+.line code{white-space:pre-wrap;tab-size:4;flex:1;min-width:0;font:inherit}
+.line.active{background:#e1f6e9;border-color:#12856a}
+.line.begin{border-top:2px solid #12856a;border-radius:6px 6px 0 0}
+.line.end{border-bottom:2px solid #12856a;border-radius:0 0 6px 6px}
+.line .unit{font-size:11px;padding:3px 8px;align-self:center;margin-left:6px}
+#patch .source{font:14px monospace}
+#patch nav{margin-top:8px}
+#openChat,#contextAsk,aside{position:fixed;z-index:10;box-shadow:0 5px 28px #102e3030}
+#openChat{right:18px;bottom:18px;border-radius:28px}
+#contextAsk{z-index:30;background:#173b38}
+aside{inset:0 0 0 auto;width:min(420px,100vw);height:100dvh;gap:10px}
+aside[data-dock=left]{inset:0 auto 0 0}
+aside[data-dock=bottom]{inset:auto 0 0;width:100%;height:48dvh}
+aside header{gap:8px}
+#state{width:100%;order:3}
+#dock{margin-left:auto;padding:6px;border-radius:8px}
+#minimize{padding:4px 12px}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ #panes{display:flex}
+ #sourceView{max-height:60dvh}
+ aside{width:min(92vw,420px);height:100dvh}
+ aside[data-dock=bottom]{height:58dvh}
+ html{scroll-padding-bottom:10px}
+ .line{font-size:12px;line-height:19px;flex-wrap:wrap}
+ .line code{min-width:65%}
+ .line .unit{margin-left:auto}
+}
 </style>
 <main id="lesson">
 <nav id="links"></nav><h1 id="title"></h1><p id="why"></p>
 <div class="row" style="margin-top:24px"><div id="before"><small>− Before</small></div><div id="after"><small>+ After</small></div></div>
 <h2>How it works</h2><div id="flow"></div><div id="detail" hidden></div>
 <section id="map" hidden>
-<header><h2 id="scope"></h2><button id="all">All changes</button></header>
+<header><h2 id="scope"></h2><span id="unitScope" hidden>Unit tests in this PR</span><button id="all">All changes</button></header>
 <div id="panes"><div id="edits"></div><article id="patch" aria-live="polite"></article></div>
 </section>
 <h2 id="criteria">Jira checks</h2><div id="checks"></div>
 </main>
-<aside>
-<header><strong>Ask Claude</strong><span id="state" role="status">Connecting…</span><button id="retry" hidden>Retry</button></header>
+<button id="openChat" aria-controls="chat">Ask Claude ↗</button>
+<button id="contextAsk" hidden>Ask Claude</button>
+<aside id="chat" hidden>
+<header><strong>Ask Claude</strong>
+<select id="dock" aria-label="Panel position"><option value="right">Right</option><option value="left">Left</option><option value="bottom">Bottom</option></select>
+<button id="minimize" aria-label="Minimize chat">−</button><span id="state" role="status">Connecting…</span><button id="retry" hidden>Retry</button></header>
 <div id="log" role="log">Highlight text or choose a step, then ask about it.</div>
 <div id="quote" hidden><button id="clear" aria-label="Clear selection">×</button><span id="selection"></span></div>
 <form id="form"><textarea id="question" required maxlength="4000" placeholder="What happens if…?" aria-label="Question"></textarea>
@@ -103,11 +163,70 @@ function select(text){
  $('quote').hidden=!text
 }
 $('clear').onclick=()=>select('')
+const menu=$('contextAsk')
+const dock=$('dock')
+dock.value=matchMedia('(max-width:900px)').matches?'bottom':'right'
+try{dock.value=localStorage.getItem('dock')||dock.value}catch{}
+dock.onchange=()=>{
+ $('chat').dataset.dock=dock.value
+ try{localStorage.setItem('dock',dock.value)}catch{}
+}
+dock.onchange()
+function toggleChat(open){
+ $('chat').hidden=!open
+ $('openChat').hidden=open
+ menu.hidden=true
+ if(open)$('question').focus({preventScroll:true})
+}
+$('openChat').onclick=()=>toggleChat(true)
+$('minimize').onclick=()=>toggleChat(false)
+function capture(){
+ const sel=getSelection()
+ if(!sel.rangeCount||sel.isCollapsed||!$('lesson').contains(sel.anchorNode)||!$('lesson').contains(sel.focusNode))return ''
+ const range=sel.getRangeAt(0)
+ const elem=node=>node.nodeType===1?node:node.parentElement
+ const first=elem(range.startContainer),last=elem(range.endContainer)
+ const line=first.closest('.line'),end=last.closest('.line')
+ let text=sel.toString().trim()
+ if(!text)return ''
+ if(line&&end&&line.parentElement===end.parentElement){
+   const file=line.parentElement.dataset.file
+   const from=+line.dataset.line,to=+end.dataset.line
+   const rows=Array.from(line.parentElement.children).slice(from-1,to)
+   const code=rows.map(r=>{
+     const part=document.createRange()
+     part.selectNodeContents(r.querySelector('code'))
+     if(part.compareBoundaryPoints(Range.START_TO_START,range)<0)part.setStart(range.startContainer,range.startOffset)
+     if(part.compareBoundaryPoints(Range.END_TO_END,range)>0)part.setEnd(range.endContainer,range.endOffset)
+     return part.toString()
+   }).join('\n')
+   const labels=[...new Set(rows.map(r=>r.dataset.context).filter(Boolean))]
+   return file+':'+from+(to===from?'':'–'+to)+' ('+line.parentElement.dataset.side+')\n'+labels.join('\n')+'\n'+code
+ }
+ const section=first.closest('[data-context],.step,details,#before,#after')
+ return (section?(section.dataset.context||section.innerText.split('\n')[0])+' · ':'')+text
+}
 document.addEventListener('selectionchange',()=>{
- const s=getSelection()
- if(!s.isCollapsed && $('lesson').contains(s.anchorNode) && $('lesson').contains(s.focusNode) && s.toString().trim()){
- const section=s.anchorNode.parentElement.closest('#patch,.step,details,#detail,#before,#after')
- select((section?section.dataset.context||section.innerText.split('\n')[0]+' · ':'')+s.toString().trim())
+ const text=capture()
+ if(text)select(text)
+})
+$('lesson').addEventListener('contextmenu',e=>{
+ const text=capture()
+ if(!text||e.shiftKey)return
+ e.preventDefault()
+ select(text)
+ menu.hidden=false
+ menu.style.left=Math.max(0,Math.min(innerWidth-menu.offsetWidth-8,e.clientX))+'px'
+ menu.style.top=Math.max(0,Math.min(innerHeight-menu.offsetHeight-8,e.clientY))+'px'
+})
+menu.onmousedown=e=>e.preventDefault()
+menu.onclick=()=>toggleChat(true)
+document.addEventListener('pointerdown',e=>{if(e.target!==menu)menu.hidden=true})
+document.addEventListener('scroll',()=>menu.hidden=true,true)
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+   if(!menu.hidden)menu.hidden=true
+   else toggleChat(false)
  }
 })
 function draw(parent,icon){
@@ -131,28 +250,132 @@ function draw(parent,icon){
  path.setAttribute('stroke-linejoin','round')
  svg.append(path);parent.append(svg)
 }
+function unitBadge(parent,fn,interactive){
+ const n=fn.tests?.length
+ const label=n===undefined?'Tests unknown':n+' unit test'+(n===1?'':'s')
+ const badge=add(parent,interactive?'button':'i',label)
+ badge.className=n?'unit':'unit empty'
+ badge.title='Unit tests in this PR for '+fn.symbol
+ return badge
+}
+function annotate(patch,fn){
+ const bar=add(patch,'div','')
+ bar.className='fnbar'
+ add(bar,'code',fn.symbol+'()')
+ const badge=unitBadge(bar,fn,true)
+ const panel=add(patch,'div','')
+ panel.id='unitList'
+ panel.hidden=true
+ badge.setAttribute('aria-expanded','false')
+ badge.setAttribute('aria-controls',panel.id)
+ badge.onclick=()=>{
+   panel.hidden=!panel.hidden
+   badge.setAttribute('aria-expanded',String(!panel.hidden))
+ }
+ add(panel,'p',fn.tests===null?'Unit test coverage could not be verified.':
+   fn.tests.length?'Unit tests in this PR · select a case to inspect it.':'No direct unit tests found in this PR. Existing tests elsewhere may apply.')
+ for(const test of fn.tests??[]){
+   const item=add(panel,'details','')
+   item.dataset.context=fn.symbol+' · '+test.name+' · '+test.file+':'+test.lines
+   add(item,'summary',test.name)
+   link(item,test.file+':'+test.lines,test.url)
+   if(test.diff)add(item,'pre',test.diff)
+ }
+}
 function wireChanges(d){
  const steps=[...$('flow').children]
  const edits=d.changes
  const patch=$('patch'),list=$('edits')
  $('map').hidden=false
+ $('unitScope').hidden=!d.functions
  function mark(ids){
    steps.forEach((el,i)=>el.setAttribute('aria-pressed',ids.includes(d.steps[i].id)))
  }
+ const bounds=c=>String(c.lines).split(/[-–]/).map(Number)
+ const sideOf=c=>c.side||'head'
+ function sourceFile(file,c){
+   patch.replaceChildren()
+   const snapshot=d.files?.[file]
+   const side=c?sideOf(c):snapshot?.head!==undefined?'head':'base'
+   const text=snapshot?.[side]
+   const source=add(patch,'div','')
+   source.className='source'
+   link(source,file+(c?':'+c.lines:''),c?.url)
+   if(side==='base'&&text!==undefined)source.append(' · Base revision')
+   patch.dataset.context=file
+   if(text===undefined){
+     if(!c){add(patch,'p','Full file unavailable. Select an edit to see the diff.');return}
+     if(c.diff)diffBlock(patch,c.diff)
+     else add(patch,'p','No text diff available.')
+     return
+   }
+   const view=add(patch,'div','')
+   view.id='sourceView'
+   view.dataset.file=file
+   view.dataset.side=side
+   const contexts=new Map(),declarations=new Map()
+   for(const edit of edits){
+     if(edit.file!==file||sideOf(edit)!==side)continue
+     const [first,last=first]=bounds(edit)
+     const fn=d.functions?.[edit.functionId]
+     if(fn?.line)declarations.set(fn.line,fn)
+     const path=d.steps.filter(s=>edit.steps.includes(s.id)).map(s=>s.title)
+     const label=[edit.symbol,edit.summary,...path].filter(Boolean).join(' · ')
+     for(let n=first;n<=last;n++)contexts.set(n,label)
+   }
+   const [from,to=from]=c?bounds(c):[]
+   const lines=text.replace(/\r?\n$/,'').split(/\r?\n/)
+   lines.forEach((value,i)=>{
+     const n=i+1
+     const row=add(view,'div','')
+     row.className='line'
+     row.dataset.line=n
+     if(contexts.has(n))row.dataset.context=contexts.get(n)
+     add(row,'code',value)
+     const fn=declarations.get(n)
+     if(fn){
+       const badge=unitBadge(row,fn,true)
+       badge.onclick=()=>{
+         const old=patch.querySelector('.fnbar')
+         const same=old?.dataset.line===String(n)
+         const wasOpen=old&&!$('unitList').hidden
+         old?.remove();patch.querySelector('#unitList')?.remove()
+         annotate(patch,fn)
+         const bar=patch.querySelector('.fnbar')
+         bar.dataset.line=n
+         view.before(bar,$('unitList'))
+         if(!(same&&wasOpen))bar.querySelector('button').click()
+       }
+     }
+     if(n>=from&&n<=to)row.classList.add('active')
+     if(n===from)row.classList.add('begin')
+     if(n===to)row.classList.add('end')
+   })
+   const target=view.querySelector('.begin')
+   if(target)view.scrollTop=target.getBoundingClientRect().top-view.getBoundingClientRect().top-48
+ }
+ function diffBlock(parent,diff){
+   const pre=add(parent,'pre','')
+   for(const line of diff.split('\n')){
+     add(pre,'span',line).className=line.startsWith('+')?'plus':line.startsWith('-')?'minus':''
+   }
+ }
  function show(c,row){
    mark(c.steps)
-   for(const el of list.children)el.setAttribute('aria-pressed',el===row)
+   for(const el of list.querySelectorAll('.edit'))el.setAttribute('aria-pressed',el===row)
    $('detail').hidden=true
-   patch.replaceChildren()
+   sourceFile(c.file,c)
    const location=[c.file,c.lines].filter(Boolean).join(':')+' · '+c.symbol
    patch.dataset.context=location+' · '+c.summary
-   link(patch,location,c.url)
-   if(c.diff){
-     const pre=add(patch,'pre','')
-     for(const line of c.diff.split('\n')){
-       add(pre,'span',line).className=line.startsWith('+')?'plus':line.startsWith('-')?'minus':''
+   const fn=d.functions?.[c.functionId]
+   const view=$('sourceView')
+   if(fn&&(!view||!view.querySelector('.active .unit'))){
+     annotate(patch,fn)
+     if(view){
+       patch.querySelector('.fnbar').dataset.line=fn.line
+       view.before(patch.querySelector('.fnbar'),$('unitList'))
      }
-   }else add(patch,'p','No text diff available.')
+   }
    const nav=add(patch,'nav','')
    const mapped=[]
    d.steps.forEach((s,i)=>{
@@ -163,9 +386,14 @@ function wireChanges(d){
      jump.onclick=()=>{steps[i].click();steps[i].focus({preventScroll:true});steps[i].scrollIntoView({block:'center'})}
    })
    if(!mapped.length)add(nav,'span','Outside this workflow')
+   if(c.diff&&view){
+     const diff=add(patch,'details','')
+     add(diff,'summary','View diff')
+     diffBlock(diff,c.diff)
+   }
    select(location+' · '+c.summary+' · '+(mapped.join(' → ')||'Outside this workflow'))
    if(matchMedia('(max-width:900px)').matches)patch.scrollIntoView({block:'start'})
-   else $('flow').scrollIntoView({block:'start'})
+   else if(patch.getBoundingClientRect().top<0||patch.getBoundingClientRect().top>innerHeight*.6)$('map').scrollIntoView({block:'start'})
  }
  function filter(step){
    const subset=step?edits.filter(c=>c.steps.includes(step.id)):edits
@@ -173,14 +401,46 @@ function wireChanges(d){
    $('all').textContent='All changes ('+edits.length+')'
    list.replaceChildren();list.scrollTop=0
    patch.replaceChildren();delete patch.dataset.context
-   add(patch,'p',subset.length?'Select a change to trace it through the workflow.':'No edits mapped here.')
+   add(patch,'p',subset.length?'Open a file to browse its source and changes.':'No edits mapped here.')
+   const files=new Map()
    for(const c of subset){
-     const row=add(list,'button','')
-     row.className='edit'
-     row.title=c.file
-     add(row,'span',[c.file.split('/').pop(),c.lines].filter(Boolean).join(':'))
-     add(row,'b',c.summary)
-     row.onclick=()=>show(c,row)
+     if(!files.has(c.file))files.set(c.file,[])
+     files.get(c.file).push(c)
+   }
+   for(const file of [...files.keys()].sort()){
+     const entries=files.get(file).sort((a,b)=>bounds(a)[0]-bounds(b)[0])
+     const group=add(list,'details','')
+     group.className='file'
+     const summary=add(group,'summary','')
+     const parts=file.split('/')
+     add(summary,'span',entries.length+(entries.length===1?' change':' changes'))
+     summary.append(parts.pop())
+     if(parts.length)add(summary,'small',parts.join('/'))
+     summary.onclick=e=>{
+       e.preventDefault()
+       const opening=!group.open
+       for(const other of list.children)other.open=false
+       group.open=opening
+       patch.replaceChildren()
+       mark(step?[step.id]:[])
+       for(const el of list.querySelectorAll('.edit'))el.setAttribute('aria-pressed','false')
+       if(opening){
+         sourceFile(file)
+         select(file+(step?' · '+step.title:''))
+         list.scrollTop+=summary.getBoundingClientRect().top-list.getBoundingClientRect().top
+       }else{
+         select('')
+         add(patch,'p','Open a file to browse its source and changes.')
+       }
+     }
+     for(const c of entries){
+       const row=add(group,'button','')
+       row.className='edit'
+       row.title=file
+       add(row,'span','L'+c.lines)
+       add(row,'b',c.summary)
+       row.onclick=()=>show(c,row)
+     }
    }
  }
  steps.forEach((el,i)=>{

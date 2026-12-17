@@ -38,3 +38,21 @@ test('rejects ambiguous steps and dangling change references',()=>{
   assert.throws(()=>start(bad),/mapping/)
   assert.throws(()=>start({...data,changes:[{...data.changes[0],steps:['missing']}]}),/mapping/)
 })
+
+test('rejects cross-function attribution and duplicate unit cases',()=>{
+  const wrong=structuredClone(data)
+  wrong.changes[0].functionId='payments.pay'
+  assert.throws(()=>start(wrong),/Invalid function/)
+  const repeated=structuredClone(data)
+  const cases=repeated.functions['payments.pay'].tests
+  cases.push({...cases[0]})
+  assert.throws(()=>start(repeated),/duplicate unit test/)
+})
+
+test('rejects source links outside the supplied file',()=>{
+  for(const lines of ['0','8–4','4–1000']){
+    const bad=structuredClone(data)
+    bad.changes[0].lines=lines
+    assert.throws(()=>start(bad),/source range/)
+  }
+})
