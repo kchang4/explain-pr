@@ -88,7 +88,7 @@ h1{font-size:clamp(28px,3vw,42px);margin:16px 0 10px}
 .file .edit{width:calc(100% - 12px);margin-left:12px}
 #sourceView{max-height:55vh;overflow:auto;border:1px solid #dce4e0;border-radius:8px;margin-top:10px;overscroll-behavior:contain}
 .line{display:flex;align-items:flex-start;min-height:23px;font:14px/23px Consolas,monospace;padding:0 8px 0 0;border-inline:2px solid transparent}
-.line:before{content:attr(data-line);min-width:4ch;color:#788682;text-align:right;background:#f4f6f5;padding-right:10px;margin-right:24px;user-select:none}
+.line:before{content:attr(data-line);min-width:4ch;color:#788682;text-align:right;background:#f4f6f5;padding-right:10px;margin-right:12px;user-select:none}
 .line code{white-space:pre-wrap;tab-size:4;flex:1;min-width:0;font:inherit}
 .line.active{background:#e1f6e9;border-color:#12856a}
 .line.begin{border-top:2px solid #12856a;border-radius:6px 6px 0 0}
@@ -119,10 +119,10 @@ aside header{gap:8px}
 }
 .line{position:relative}
 .dot,.dotKey{display:inline-grid;place-items:center;vertical-align:middle}
-.dot{position:absolute;left:calc(4ch + 10px);top:0;width:23px;height:23px;padding:0;background:transparent;font:inherit;border-radius:5px}
+.dot{width:16px;height:17px;margin-right:2px;vertical-align:text-bottom;user-select:none;padding:0;background:transparent;font:inherit;border-radius:5px}
 .dot:hover,.dot:focus-visible{background:#cce0de;outline:1px solid #477776}
-.dot:before,.dotKey:before{content:'';box-sizing:border-box;display:block;width:11px;height:11px;border-radius:50%;background:#007855}
-[data-unit=none]:before{border:2px solid #b64b12;background:#fff6e9}
+.dot:before,.dotKey:before{content:'';box-sizing:border-box;display:block;width:11px;height:11px;border-radius:50%;background:#109547}
+[data-unit=none]:before{background:#ffda22;box-shadow:inset 0 0 0 1px #997600}
 [data-unit=unknown]:before{content:'?';background:#526271;color:white;font:bold 10px/12px system-ui;text-align:center;width:13px;height:13px}
 #unitScope{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:13px;color:#445654}
 #unitScope .dotKey{margin-left:7px}
@@ -306,6 +306,13 @@ function wireChanges(d){
  }
  const bounds=c=>String(c.lines).split(/[-–]/).map(Number)
  const sideOf=c=>c.side||'head'
+ function changedFunction(edit){
+   const fn=d.functions?.[edit.functionId]
+   if(!fn)return
+   if(fn.change==='added'||fn.change==='modified')return fn
+   // Older lessons identify changed functions through their mapped diff.
+   if(fn.change===undefined && sideOf(edit)==='head' && /^\+/m.test(edit.diff))return fn
+ }
  function sourceFile(file,c){
    patch.replaceChildren()
    const snapshot=d.files?.[file]
@@ -330,7 +337,7 @@ function wireChanges(d){
    for(const edit of edits){
      if(edit.file!==file||sideOf(edit)!==side)continue
      const [first,last=first]=bounds(edit)
-     const fn=d.functions?.[edit.functionId]
+     const fn=changedFunction(edit)
      if(fn?.line)declarations.set(fn.line,fn)
      const path=d.steps.filter(s=>edit.steps.includes(s.id)).map(s=>s.title)
      const label=[edit.symbol,edit.summary,...path].filter(Boolean).join(' · ')
@@ -344,11 +351,20 @@ function wireChanges(d){
      row.className='line'
      row.dataset.line=n
      if(contexts.has(n))row.dataset.context=contexts.get(n)
-     add(row,'code',value)
+     const code=add(row,'code',value)
      const fn=declarations.get(n)
      if(fn){
        const badge=unitBadge(row,fn,true)
-       const dot=add(row,'button','')
+       const name=fn.symbol.split('(')[0].split(/::|[.:#]/).pop()
+       const at=fn.column?fn.column-1:value.indexOf(name)
+       const found=name&&at>=0&&value.slice(at,at+name.length)===name
+       const offset=found?at:value.search(/\S|$/)
+       code.textContent=value.slice(0,offset)
+       const marker=add(code,'span','')
+       marker.style.whiteSpace='nowrap'
+       const dot=add(marker,'button','')
+       if(found)marker.append(name)
+       code.append(value.slice(offset+(found?name.length:0)))
        dot.className='dot'
        dot.dataset.unit=fn.tests==null?'unknown':fn.tests.length?'found':'none'
        dot.title=fn.symbol+'() · '+badge.textContent+' in this PR'
@@ -386,7 +402,7 @@ function wireChanges(d){
    sourceFile(c.file,c)
    const location=[c.file,c.lines].filter(Boolean).join(':')+' · '+c.symbol
    patch.dataset.context=location+' · '+c.summary
-   const fn=d.functions?.[c.functionId]
+   const fn=changedFunction(c)
    const view=$('sourceView')
    if(fn&&(!view||!view.querySelector('.active .unit'))){
      annotate(patch,fn)

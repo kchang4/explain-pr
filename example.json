@@ -99,7 +99,8 @@
       "file": "checkout.ts",
       "symbol": "submit",
       "tests": [],
-      "line": 3
+      "line": 3,
+      "change": "modified"
     },
     "payments.pay": {
       "file": "payments.ts",
@@ -134,7 +135,8 @@
           "diff": "+ receipts.find.mockResolvedValue(receipt)\n+ await pay(cart, id)\n+ expect(charge).not.toHaveBeenCalled()"
         }
       ],
-      "line": 3
+      "line": 3,
+      "change": "modified"
     }
   },
   "files": {
@@ -142,7 +144,7 @@
       "head": "import { pay } from './payments'\n\nexport function submit(cart, order) {\n return pay(cart, order.id)\n}"
     },
     "payments.ts": {
-      "head": "import { receipts, provider } from './services'\n\nexport async function pay(cart, orderId) {\n const saved = await receipts.find(orderId)\n if (saved) return saved\n\n const receipt = await provider.charge(cart)\n await receipts.save(orderId, receipt)\n return receipt\n}"
+      "head": "import { receipts, provider } from './services'\n\nexport async function pay(cart, orderId) {\n const saved = await receipts.find(orderId)\n if (saved) return saved\n\n const receipt = await provider.charge(cart)\n await receipts.save(orderId, receipt)\n return receipt\n}\n\nexport function receiptId(receipt) {\n return receipt.id\n}"
     }
   }
 }
