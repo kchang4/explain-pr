@@ -2,7 +2,8 @@
   "title": "Keep a retry from charging twice",
   "pr": {
     "label": "PR #42",
-    "url": "https://example.org/pull/42"
+    "url": "https://example.org/pull/42",
+    "title": "Reuse payment receipts on order retries"
   },
   "jira": [
     {
@@ -147,5 +148,6 @@
     "payments.ts": {
       "head": "import { receipts, provider } from './services'\n\nexport async function pay(cart, orderId) {\n const saved = await receipts.find(orderId)\n if (saved) return saved\n\n const receipt = await provider.charge(cart)\n await receipts.save(orderId, receipt)\n return receipt\n}\n\nexport function receiptId(receipt) {\n return receipt.id\n}"
     }
-  }
+  },
+  "scenario": "Retry after a timeout"
 }

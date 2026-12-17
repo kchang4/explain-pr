@@ -165,7 +165,7 @@ aside header{gap:8px}
 <button data-mode="light"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>Light</button>
 </div></div><h1 id="title"></h1><p id="why"></p>
 <div class="row" style="margin-top:24px"><div id="before"><small>− Before</small></div><div id="after"><small>+ After</small></div></div>
-<h2>How it works</h2><div id="flow"></div><div id="detail" hidden></div>
+<h2 id="scenario">How it works</h2><div id="flow"></div><div id="detail" hidden></div>
 <section id="map" hidden>
 <header><h2 id="scope"></h2><span id="unitScope" hidden>Unit tests in this PR</span><button id="all">All changes</button></header>
 <div id="panes"><div id="edits"></div><article id="patch" aria-live="polite"></article></div>
@@ -591,7 +591,9 @@ function render({data:d,state}){
  document.title=$('title').textContent=d.title
  if(d.preview)add($('links'),'span','Navigation test · PR only · Jira unavailable')
  for(const item of [d.pr,...d.jira])link($('links'),item.label,item.url)
- $('why').textContent='Why? '+d.why
+ if(d.pr.title)add($('links'),'span','PR title · '+d.pr.title)
+ if(d.scenario)$('scenario').textContent='Example · '+d.scenario
+ $('why').textContent=(d.preview?'':'Why? ')+d.why
  for(const id of ['before','after'])add($(id),'strong',d[id])
  $('flow').style.setProperty('--steps',d.steps.length)
  d.steps.forEach((s,i)=>{
