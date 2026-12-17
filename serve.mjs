@@ -7,6 +7,10 @@ import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
 
 const page = readFileSync(new URL('viewer.html', import.meta.url))
+const assets = new Map(['highlight.min.js','lua.min.js','github.min.css'].map(name=>{
+  const path='/vendor/'+name
+  return [path,readFileSync(new URL('.'+path,import.meta.url))]
+}))
 const opts = {cwd:tmpdir(), windowsHide:true}
 const args = ['-p','--restricted','--tools','','--strict-mcp-config','--disable-slash-commands',
   '--no-session-persistence','--input-format','stream-json','--output-format','stream-json','--verbose',
@@ -87,8 +91,13 @@ export function start(data, createChild=launch){
     const send=(code,obj)=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Referrer-Policy','no-referrer')
-    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
     if('http://'+req.headers.host!==origin) return send(403,{})
+    if(req.method==='GET' && assets.has(req.url)){
+      const type=req.url.endsWith('.css')?'text/css':'text/javascript'
+      res.writeHead(200,{'Content-Type':type+'; charset=utf-8'})
+      return res.end(assets.get(req.url))
+    }
     if(req.method==='GET' && req.url==='/'){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'})
       return res.end(page)

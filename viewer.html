@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PR walkthrough</title>
+<link rel="stylesheet" href="/vendor/github.min.css">
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f6f6f0;color:#182f31;font:16px/1.5 system-ui;display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,29vw);overflow-wrap:anywhere}
@@ -56,7 +57,7 @@ footer{justify-content:space-between}
 #patch{min-width:0;background:white;border-radius:10px;padding:14px;align-self:start}
 #patch nav{margin-top:10px}
 #patch pre{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 monospace}
-#patch pre span{display:block;padding:0 6px}
+#patch pre>span{display:block;padding:0 6px}
 .plus{background:#e2f6e7;color:#125632}
 .minus{background:#ffe9e1;color:#842e16}
 .step em{font:13px system-ui;color:#08685e;margin-top:auto}
@@ -90,7 +91,7 @@ h1{font-size:clamp(28px,3vw,42px);margin:16px 0 10px}
 #sourceView{max-height:55vh;overflow:auto;border:1px solid #dce4e0;border-radius:8px;margin-top:10px;overscroll-behavior:contain}
 .line{display:flex;align-items:flex-start;min-height:23px;font:14px/23px Consolas,monospace;padding:0 8px 0 0;border-inline:2px solid transparent}
 .line:before{content:attr(data-line);min-width:4ch;color:#788682;text-align:right;background:#f4f6f5;padding-right:10px;margin-right:12px;user-select:none}
-.line code{white-space:pre-wrap;tab-size:4;flex:1;min-width:0;font:inherit}
+.line code{color:#1f2328;white-space:pre-wrap;tab-size:4;flex:1;min-width:0;font:inherit}
 .line.active{background:#e1f6e9;border-color:#12856a}
 .line.begin{border-top:2px solid #12856a;border-radius:6px 6px 0 0}
 .line.end{border-bottom:2px solid #12856a;border-radius:0 0 6px 6px}
@@ -120,6 +121,14 @@ aside header{gap:8px}
 }
 .line{position:relative}
 #unitScope{font-size:13px;color:#445654}
+#patch pre>span{color:#1f2328}
+#patch .hljs-keyword,#patch .hljs-type,#patch .hljs-doctag{color:#cf222e}
+#patch .hljs-title{color:#6639ba}
+#patch .hljs-number,#patch .hljs-literal,#patch .hljs-variable,#patch .hljs-attr{color:#0550ae}
+#patch .hljs-string,#patch .hljs-regexp{color:#0a3069}
+#patch .hljs-built_in{color:#953800}
+#patch .hljs-comment{color:#59636e}
+#patch pre,#patch .line code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
 </style>
 <main id="lesson">
 <nav id="links"></nav><h1 id="title"></h1><p id="why"></p>
@@ -142,6 +151,8 @@ aside header{gap:8px}
 <form id="form"><textarea id="question" required maxlength="4000" placeholder="What happens if…?" aria-label="Question"></textarea>
 <footer><span>Shares lesson with Claude</span><button id="ask" disabled>Ask ↗</button></footer></form>
 </aside>
+<script src="/vendor/highlight.min.js"></script>
+<script src="/vendor/lua.min.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const add=(parent,tag,text)=>{const el=document.createElement(tag);el.textContent=text;parent.append(el);return el}
@@ -261,6 +272,67 @@ function unitBadge(parent,fn,interactive){
  badge.title=fn.symbol+' · '+label+' in this PR'
  return badge
 }
+// Tokenize the whole document to preserve multiline strings and comments.
+// Only text and token classes are transferred into the numbered rows.
+const syntaxCache=new Map()
+function tokenize(file,lines){
+ const ext=file.split('.').pop().toLowerCase()
+ const language=({jsx:'javascript',tsx:'typescript',mjs:'javascript',cjs:'javascript',h:'cpp',vue:'xml',htm:'xml'})[ext]||ext
+ if(!window.hljs||!hljs.getLanguage(language))return null
+ const text=lines.join('\n')
+ if(text.length>1500000)return null
+ const cached=syntaxCache.get(file)
+ if(cached?.text===text)return cached.rows
+ try{
+   const template=document.createElement('template')
+   template.innerHTML=hljs.highlight(text,{language,ignoreIllegals:true}).value
+   const rows=[[]]
+   function visit(node,classes){
+     if(node.nodeType===Node.TEXT_NODE){
+       node.data.split('\n').forEach((part,i)=>{
+         if(i)rows.push([])
+         if(part)rows.at(-1).push([part,classes])
+       })
+     }else{
+       const next=node.className||classes
+       for(const child of node.childNodes)visit(child,next)
+     }
+   }
+   visit(template.content,'')
+   if(rows.length!==lines.length||rows.some((row,i)=>row.map(t=>t[0]).join('')!==lines[i]))return null
+   if(syntaxCache.size>=6)syntaxCache.delete(syntaxCache.keys().next().value)
+   syntaxCache.set(file,{text,rows})
+   return rows
+ }catch{return null}
+}
+function paint(el,text,tokens){
+ if(!tokens){el.append(text);return}
+ for(const [value,classes] of tokens){
+   if(classes)add(el,'span',value).className=classes
+   else el.append(value)
+ }
+}
+function diffBlock(parent,diff,file){
+ const pre=add(parent,'pre','')
+ const lines=diff.split(/\r?\n/)
+ const prefixes=lines.map(line=>/^[+ -]/.test(line)?line[0]:'')
+ const code=lines.map((line,i)=>line.slice(prefixes[i].length))
+ const before=[],after=[]
+ const indices=code.map((value,i)=>{
+   const pos=prefixes[i]==='-'?before.length:after.length
+   if(prefixes[i]!=='+')before.push(value)
+   if(prefixes[i]!=='-')after.push(value)
+   return pos
+ })
+ const oldTokens=tokenize('old:'+file,before),newTokens=tokenize('new:'+file,after)
+ lines.forEach((line,i)=>{
+   const prefix=prefixes[i]
+   const row=add(pre,'span',prefix)
+   row.className=prefix==='+'?'plus':prefix==='-'?'minus':''
+   const tokens=prefix==='-'?oldTokens:newTokens
+   paint(row,code[i],tokens?.[indices[i]])
+ })
+}
 function annotate(patch,fn){
  const bar=add(patch,'div','')
  bar.className='fnbar'
@@ -282,7 +354,7 @@ function annotate(patch,fn){
    item.dataset.context=fn.symbol+' · '+test.name+' · '+test.file+':'+test.lines
    add(item,'summary',test.name)
    link(item,test.file+':'+test.lines,test.url)
-   if(test.diff)add(item,'pre',test.diff)
+   if(test.diff)diffBlock(item,test.diff,test.file)
  }
 }
 function wireChanges(d){
@@ -315,7 +387,7 @@ function wireChanges(d){
    patch.dataset.context=file
    if(text===undefined){
      if(!c){add(patch,'p','Full file unavailable. Select an edit to see the diff.');return}
-     if(c.diff)diffBlock(patch,c.diff)
+     if(c.diff)diffBlock(patch,c.diff,c.file)
      else add(patch,'p','No text diff available.')
      return
    }
@@ -335,13 +407,14 @@ function wireChanges(d){
    }
    const [from,to=from]=c?bounds(c):[]
    const lines=text.replace(/\r?\n$/,'').split(/\r?\n/)
+   const tokens=tokenize(file,lines)
    lines.forEach((value,i)=>{
      const n=i+1
      const row=add(view,'div','')
      row.className='line'
      row.dataset.line=n
      if(contexts.has(n))row.dataset.context=contexts.get(n)
-     add(row,'code',value)
+     paint(add(row,'code',''),value,tokens?.[i])
      const fn=declarations.get(n)
      if(fn){
        const badge=unitBadge(row,fn,true)
@@ -363,12 +436,6 @@ function wireChanges(d){
    })
    const target=view.querySelector('.begin')
    if(target)view.scrollTop=target.getBoundingClientRect().top-view.getBoundingClientRect().top-48
- }
- function diffBlock(parent,diff){
-   const pre=add(parent,'pre','')
-   for(const line of diff.split('\n')){
-     add(pre,'span',line).className=line.startsWith('+')?'plus':line.startsWith('-')?'minus':''
-   }
  }
  function show(c,row){
    mark(c.steps)
@@ -399,7 +466,7 @@ function wireChanges(d){
    if(c.diff&&view){
      const diff=add(patch,'details','')
      add(diff,'summary','View diff')
-     diffBlock(diff,c.diff)
+     diffBlock(diff,c.diff,c.file)
    }
    select(location+' · '+c.summary+' · '+(mapped.join(' → ')||'Outside this workflow'))
    if(matchMedia('(max-width:900px)').matches)patch.scrollIntoView({block:'start'})

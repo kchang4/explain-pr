@@ -25,3 +25,7 @@ The host assistant builds the lesson from Jira and the diff. The viewer reads th
 Keep the loopback URL private. Open **Ask Claude** to chat. Dock the panel left, right or bottom. Minimize it to keep reading without ending the session. The first question sends the lesson, including notes and diffs, to Claude. Full file snapshots stay in the viewer unless you select their text for a question. Later turns send the selection and question on the same stream. Normal Claude usage limits and charges apply. Chat has no repository tools. Keep confidential data out unless approved for Claude. Delete temporary lessons when finished.
 
 Run `node --test session.test.mjs` to check Jira gating, local access controls and conversation continuity with a simulated child process.
+
+## Syntax highlighting
+
+Source files, diffs and unit-test excerpts use the GitHub light style. The viewer bundles [Highlight.js](https://github.com/highlightjs/highlight.js) 11.11.1, its common languages, Lua grammar and GitHub theme from @highlightjs/cdn-assets under the [BSD 3-Clause license](vendor/LICENSE). Highlighting runs locally. Unsupported languages and files over 1.5 million characters use plain text.
