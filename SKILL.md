@@ -22,6 +22,14 @@ Use [example.json](example.json) beside this file as the exact data shape. Repla
 - Map each in-scope Jira criterion to implementation or test evidence. Use supported, partial, gap or unknown. Explain what is unverified. Distinguish reading a test from seeing it pass. Keep tangential refactors off the main path.
 - Keep visible captions under 18 words where practical. Put deeper facts, small relevant code excerpts, constraints and test observations in detail or notes for Claude. Include enough evidence to answer follow-ups without repository tools. Avoid secrets, raw dumps and unrelated personal information.
 
+## Connect the workflow to the diff
+
+- Give each step a unique string id. Inventory the PR by changed hunk, including tests. Group adjacent edits only when they serve the same purpose. Create one entry in changes per logical edit. Include the path, symbol, exact line range, short outcome, revision permalink and a compact verbatim diff with +/- prefixes. Use head lines for additions and base lines for deletions. For binary or unavailable snippets leave diff empty and explain the limitation. Never invent code or line numbers.
+- Put all affected step IDs in each change’s steps array. Verify each connection using the call path, data flow or assertion. A shared helper can affect multiple steps. Distinguish edits within the same file. Use an empty array for unrelated work and explain it in the summary. Leave unchanged workflow context without edits. Check coverage against the changed-file list before launching.
+- The viewer derives both directions from this mapping. Point the reviewer to a revealing change that they can select to trace its effect.
+
+For an explicit viewer navigation test on a PR without Jira, use only PR evidence. Set preview to true, jira to an empty array and pass --navigation-test after the JSON path. This displays a labeled test and never establishes Jira coverage. Keep the Jira requirement for actual walkthroughs.
+
 ## Open the lesson
 
 Use the installed skill folder containing this file. Start `node "<skill folder>/serve.mjs" "<absolute path to JSON>"` as a long-lived background process, preserving stdout privately. Give the reviewer the full printed loopback link including its fragment. Keep the process running during the review. Report how to stop it. Never publish the walkthrough or commit its data. Only use material authorized for Claude, since questions send the lesson and selected context to Claude Code.

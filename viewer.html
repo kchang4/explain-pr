@@ -44,12 +44,33 @@ footer{justify-content:space-between}
 #state,footer span{font-size:13px;color:#526766}
 ::selection{background:#ffdc80;color:#102f2c}
 @media(max-width:900px){body{display:block}aside{height:48dvh;bottom:0;top:auto;padding:12px;gap:6px;box-shadow:0 -3px 20px #142e3014}textarea{height:54px}#quote{max-height:58px}#flow{grid-template-columns:1fr}.step:not(:last-child):after{content:'↓';top:100%;right:50%}.row>*{padding:12px}strong{font-size:17px}}
+#map{margin-top:20px}
+#map header{justify-content:space-between}
+#map h2{margin:0}
+#all,.jump{background:#e1ede7;color:#105340;font-size:14px;padding:6px 10px}
+#panes{display:grid;grid-template-columns: minmax(200px,38%) minmax(0,1fr);gap:14px;margin-top:10px}
+#edits{max-height:300px;overflow:auto}
+.edit{display:block;width:100%;text-align:left;background:white;color:inherit;margin-bottom:5px;border:1px solid #dae0d9;padding:9px 12px;font-size:14px}
+.edit[aria-pressed=true]{border-color:#08685e;background:#def2ed}
+.edit span{display:block;font:13px monospace;color:#436360}
+#patch{min-width:0;background:white;border-radius:10px;padding:14px;align-self:start}
+#patch nav{margin-top:10px}
+#patch pre{max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.7 monospace}
+#patch pre span{display:block;padding:0 6px}
+.plus{background:#e2f6e7;color:#125632}
+.minus{background:#ffe9e1;color:#842e16}
+.step em{font:13px system-ui;color:#08685e;margin-top:auto}
+@media(max-width:900px){#panes{display:flex;flex-direction:column}#patch{width:100%}#edits{max-height:170px}html{scroll-padding-bottom:48dvh}}
 </style>
 <main id="lesson">
 <nav id="links"></nav><h1 id="title"></h1><p id="why"></p>
 <div class="row" style="margin-top:24px"><div id="before"><small>− Before</small></div><div id="after"><small>+ After</small></div></div>
 <h2>How it works</h2><div id="flow"></div><div id="detail" hidden></div>
-<h2>Jira checks</h2><div id="checks"></div>
+<section id="map" hidden>
+<header><h2 id="scope"></h2><button id="all">All changes</button></header>
+<div id="panes"><div id="edits"></div><article id="patch" aria-live="polite"></article></div>
+</section>
+<h2 id="criteria">Jira checks</h2><div id="checks"></div>
 </main>
 <aside>
 <header><strong>Ask Claude</strong><span id="state" role="status">Connecting…</span><button id="retry" hidden>Retry</button></header>
@@ -85,8 +106,8 @@ $('clear').onclick=()=>select('')
 document.addEventListener('selectionchange',()=>{
  const s=getSelection()
  if(!s.isCollapsed && $('lesson').contains(s.anchorNode) && $('lesson').contains(s.focusNode) && s.toString().trim()){
- const section=s.anchorNode.parentElement.closest('.step,details,#detail,#before,#after')
- select((section?section.innerText.split('\n')[0]+' · ':'')+s.toString().trim())
+ const section=s.anchorNode.parentElement.closest('#patch,.step,details,#detail,#before,#after')
+ select((section?section.dataset.context||section.innerText.split('\n')[0]+' · ':'')+s.toString().trim())
  }
 })
 function draw(parent,icon){
@@ -110,9 +131,76 @@ function draw(parent,icon){
  path.setAttribute('stroke-linejoin','round')
  svg.append(path);parent.append(svg)
 }
+function wireChanges(d){
+ const steps=[...$('flow').children]
+ const edits=d.changes
+ const patch=$('patch'),list=$('edits')
+ $('map').hidden=false
+ function mark(ids){
+   steps.forEach((el,i)=>el.setAttribute('aria-pressed',ids.includes(d.steps[i].id)))
+ }
+ function show(c,row){
+   mark(c.steps)
+   for(const el of list.children)el.setAttribute('aria-pressed',el===row)
+   $('detail').hidden=true
+   patch.replaceChildren()
+   const location=[c.file,c.lines].filter(Boolean).join(':')+' · '+c.symbol
+   patch.dataset.context=location+' · '+c.summary
+   link(patch,location,c.url)
+   if(c.diff){
+     const pre=add(patch,'pre','')
+     for(const line of c.diff.split('\n')){
+       add(pre,'span',line).className=line.startsWith('+')?'plus':line.startsWith('-')?'minus':''
+     }
+   }else add(patch,'p','No text diff available.')
+   const nav=add(patch,'nav','')
+   const mapped=[]
+   d.steps.forEach((s,i)=>{
+     if(!c.steps.includes(s.id))return
+     mapped.push(s.title)
+     const jump=add(nav,'button',(i+1)+' · '+s.title)
+     jump.className='jump'
+     jump.onclick=()=>{steps[i].click();steps[i].focus({preventScroll:true});steps[i].scrollIntoView({block:'center'})}
+   })
+   if(!mapped.length)add(nav,'span','Outside this workflow')
+   select(location+' · '+c.summary+' · '+(mapped.join(' → ')||'Outside this workflow'))
+   if(matchMedia('(max-width:900px)').matches)patch.scrollIntoView({block:'start'})
+   else $('flow').scrollIntoView({block:'start'})
+ }
+ function filter(step){
+   const subset=step?edits.filter(c=>c.steps.includes(step.id)):edits
+   $('scope').textContent=(step?'Related changes':'Code changes')+' · '+subset.length
+   $('all').textContent='All changes ('+edits.length+')'
+   list.replaceChildren();list.scrollTop=0
+   patch.replaceChildren();delete patch.dataset.context
+   add(patch,'p',subset.length?'Select a change to trace it through the workflow.':'No edits mapped here.')
+   for(const c of subset){
+     const row=add(list,'button','')
+     row.className='edit'
+     row.title=c.file
+     add(row,'span',[c.file.split('/').pop(),c.lines].filter(Boolean).join(':'))
+     add(row,'b',c.summary)
+     row.onclick=()=>show(c,row)
+   }
+ }
+ steps.forEach((el,i)=>{
+   const step=d.steps[i]
+   const count=edits.filter(c=>c.steps.includes(step.id)).length
+   add(el,'em',count===1?'1 change':count+' changes')
+   const previous=el.onclick
+   el.onclick=()=>{
+     if(!getSelection().isCollapsed&&el.contains(getSelection().anchorNode))return
+     previous();filter(step)
+     el.scrollIntoView({block:'start'})
+   }
+ })
+ $('all').onclick=()=>{mark([]);$('detail').hidden=true;select('');filter(null)}
+ filter(null)
+}
 function render({data:d,state}){
  status(state)
  document.title=$('title').textContent=d.title
+ if(d.preview)add($('links'),'span','Navigation test · PR only · Jira unavailable')
  for(const item of [d.pr,...d.jira])link($('links'),item.label,item.url)
  $('why').textContent='Why? '+d.why
  for(const id of ['before','after'])add($(id),'strong',d[id])
@@ -128,6 +216,8 @@ function render({data:d,state}){
  select('Step '+(i+1)+' · '+s.title+' · '+s.file)
  }
  })
+ if(d.preview)$('criteria').textContent='PR evidence'
+ if(d.changes)wireChanges(d)
  for(const c of d.checks){
  const el=add($('checks'),'details',''),sum=add(el,'summary','')
  const badge=add(sum,'b',c.status);if(c.status==='supported')badge.className='ok'

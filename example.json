@@ -20,7 +20,8 @@
       "file": "checkout.ts · submit",
       "url": "",
       "detail": "Order 84 carries the same ID even if the first response times out.",
-      "icon": "send"
+      "icon": "send",
+      "id": "submit"
     },
     {
       "title": "Check for a receipt",
@@ -28,7 +29,8 @@
       "file": "payments.ts · pay",
       "url": "",
       "detail": "A stored receipt ends the request early. If none exists, charge the card and save the receipt.",
-      "icon": "lookup"
+      "icon": "lookup",
+      "id": "lookup"
     },
     {
       "title": "Return the result",
@@ -36,7 +38,8 @@
       "file": "api.ts · respond",
       "url": "",
       "detail": "Both requests return the same receipt number. The second skips the payment provider.",
-      "icon": "result"
+      "icon": "result",
+      "id": "respond"
     }
   ],
   "checks": [
@@ -51,5 +54,54 @@
       "evidence": "Two lookups might both miss. No concurrency test was supplied."
     }
   ],
-  "notes": "Fictional example. The old handler charged on every call. The new handler calls receipts.find(orderId) before provider.charge. Storage guarantees are unknown."
+  "notes": "Fictional example. The old handler charged on every call. The new handler calls receipts.find(orderId) before provider.charge. Storage guarantees are unknown.",
+  "changes": [
+    {
+      "file": "checkout.ts",
+      "symbol": "submit",
+      "lines": "18",
+      "summary": "Send the same order ID",
+      "steps": [
+        "submit"
+      ],
+      "diff": "- return pay(cart)\n+ return pay(cart, order.id)",
+      "url": ""
+    },
+    {
+      "file": "payments.ts",
+      "symbol": "pay",
+      "lines": "24–25",
+      "summary": "Return an existing receipt",
+      "steps": [
+        "lookup",
+        "respond"
+      ],
+      "diff": "+ const saved = await receipts.find(orderId)\n+ if (saved) return saved",
+      "url": ""
+    },
+    {
+      "file": "payments.ts",
+      "symbol": "pay",
+      "lines": "27–29",
+      "summary": "Save after charging",
+      "steps": [
+        "lookup"
+      ],
+      "diff": "- return provider.charge(cart)\n+ const receipt = await provider.charge(cart)\n+ await receipts.save(orderId, receipt)\n+ return receipt",
+      "url": ""
+    },
+    {
+      "file": "pay.test.ts",
+      "symbol": "retry",
+      "lines": "40–42",
+      "summary": "Verify one charge on retry",
+      "steps": [
+        "submit",
+        "lookup",
+        "respond"
+      ],
+      "diff": "+ await pay(cart, id)\n+ await pay(cart, id)\n+ expect(charge).toHaveBeenCalledTimes(1)",
+      "url": ""
+    }
+  ]
 }

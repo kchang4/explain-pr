@@ -31,3 +31,10 @@ test('isolates the lesson and keeps one Claude stream for follow-ups',async t=>{
   }
   assert.equal(count,1)
 })
+
+test('rejects ambiguous steps and dangling change references',()=>{
+  const bad=structuredClone(data)
+  bad.steps[1].id=bad.steps[0].id
+  assert.throws(()=>start(bad),/mapping/)
+  assert.throws(()=>start({...data,changes:[{...data.changes[0],steps:['missing']}]}),/mapping/)
+})

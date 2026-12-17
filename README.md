@@ -18,7 +18,7 @@ For Codex, use `~/.codex/skills/explain-pr` as the destination. In a new session
 
 ## Try the viewer
 
-From the repository folder, run `node serve.mjs example.json` and open the complete link printed in your terminal. Select **Check for a receipt** and ask “What if both requests arrive together?” Highlight another phrase to continue. Run `claude auth login` if prompted, then click Retry. Stop the server with Ctrl+C.
+From the repository folder, run `node serve.mjs example.json` and open the complete link printed in your terminal. Select **Check for a receipt** to filter the edits. Choose **Return an existing receipt** to see the diff and highlight both affected workflow steps. Use **All changes** to explore from the code side. Highlight a line and ask “What if both requests arrive together?” Highlight another phrase to continue. Run `claude auth login` if prompted, then click Retry. Stop the server with Ctrl+C.
 
 The host assistant builds the lesson from Jira and the diff. The viewer reads that JSON and keeps one Claude Code process per server. Every tab on the same link shares that session. Reloading clears the visible transcript. Restarting Claude loses the conversation.
 

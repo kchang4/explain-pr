@@ -20,8 +20,16 @@ function launch(){
 }
 
 export function start(data, createChild=launch){
-  if(!data.title || !data.pr?.label || !data.jira?.length || !data.why || !data.before || !data.after ||
+  if(!data.title || !data.pr?.label || !(data.jira?.length || (data.preview===true && Array.isArray(data.jira) && process.argv.includes('--navigation-test'))) || !data.why || !data.before || !data.after ||
      !data.steps?.length || !Array.isArray(data.checks)) throw Error('Incomplete walkthrough. See example.json.')
+  if(data.changes!==undefined){
+    const ids=new Set(data.steps.map(s=>s.id))
+    if(!Array.isArray(data.changes)||ids.size!==data.steps.length||
+      data.steps.some(s=>typeof s.id!=='string'||!s.id.trim())||
+      data.changes.some(c=>!c.file||!c.summary||!Array.isArray(c.steps)||
+        c.steps.some(id=>!ids.has(id))||typeof c.diff!=='string'))
+      throw Error('Invalid workflow mapping. Check step IDs and change entries.')
+  }
   const token=randomBytes(24).toString('hex')
   let child, pending, state, origin, first
   function end(message){
