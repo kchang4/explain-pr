@@ -61,8 +61,9 @@ footer{justify-content:space-between}
 .minus{background:#ffe9e1;color:#842e16}
 .step em{font:13px system-ui;color:#08685e;margin-top:auto}
 @media(max-width:900px){#panes{display:flex;flex-direction:column}#patch{width:100%}#edits{max-height:170px}html{scroll-padding-bottom:48dvh}}
-.unit{display:inline-flex;align-items:center;gap:6px;color:#085945;background:#d7f4e5;font:600 12px system-ui;padding:5px 9px;border-radius:15px;white-space:nowrap}
-.unit.empty{background:#edf0f3;color:#455265}
+.unit{display:inline-flex;align-items:center;gap:6px;color:#10532b;background:#a3efb8;font:600 12px system-ui;padding:5px 9px;border-radius:15px;white-space:nowrap}
+.unit.empty{background:#ffe373;color:#584400}
+.unit.unknown{background:#edf0f3;color:#455265}
 .unit::before{content:'⚗';font:16px/1 system-ui}
 .edit .unit{float:right;margin-left:5px}
 .edit{display:flow-root}
@@ -118,25 +119,14 @@ aside header{gap:8px}
  .line .unit{margin-left:auto}
 }
 .line{position:relative}
-.dot,.dotKey{display:inline-grid;place-items:center;vertical-align:middle}
-.dot{width:16px;height:17px;margin-right:2px;vertical-align:text-bottom;user-select:none;padding:0;background:transparent;font:inherit;border-radius:5px}
-.dot:hover,.dot:focus-visible{background:#cce0de;outline:1px solid #477776}
-.dot:before,.dotKey:before{content:'';box-sizing:border-box;display:block;width:11px;height:11px;border-radius:50%;background:#109547}
-[data-unit=none]:before{background:#ffda22;box-shadow:inset 0 0 0 1px #997600}
-[data-unit=unknown]:before{content:'?';background:#526271;color:white;font:bold 10px/12px system-ui;text-align:center;width:13px;height:13px}
-#unitScope{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:13px;color:#445654}
-#unitScope .dotKey{margin-left:7px}
-@media(max-width:900px){.dot{height:19px}.line code{min-width:55%}}
+#unitScope{font-size:13px;color:#445654}
 </style>
 <main id="lesson">
 <nav id="links"></nav><h1 id="title"></h1><p id="why"></p>
 <div class="row" style="margin-top:24px"><div id="before"><small>− Before</small></div><div id="after"><small>+ After</small></div></div>
 <h2>How it works</h2><div id="flow"></div><div id="detail" hidden></div>
 <section id="map" hidden>
-<header><h2 id="scope"></h2><span id="unitScope" hidden>Unit tests in this PR
-<i class="dotKey" aria-hidden="true"></i>Found
-<i class="dotKey" data-unit="none" aria-hidden="true"></i>None
-<i class="dotKey" data-unit="unknown" aria-hidden="true"></i>Unknown</span><button id="all">All changes</button></header>
+<header><h2 id="scope"></h2><span id="unitScope" hidden>Unit tests in this PR</span><button id="all">All changes</button></header>
 <div id="panes"><div id="edits"></div><article id="patch" aria-live="polite"></article></div>
 </section>
 <h2 id="criteria">Jira checks</h2><div id="checks"></div>
@@ -267,8 +257,8 @@ function unitBadge(parent,fn,interactive){
  const n=fn.tests?.length
  const label=n===undefined?'Tests unknown':n+' unit test'+(n===1?'':'s')
  const badge=add(parent,interactive?'button':'i',label)
- badge.className=n?'unit':'unit empty'
- badge.title='Unit tests in this PR for '+fn.symbol
+ badge.className=n===undefined?'unit unknown':n?'unit':'unit empty'
+ badge.title=fn.symbol+' · '+label+' in this PR'
  return badge
 }
 function annotate(patch,fn){
@@ -351,25 +341,10 @@ function wireChanges(d){
      row.className='line'
      row.dataset.line=n
      if(contexts.has(n))row.dataset.context=contexts.get(n)
-     const code=add(row,'code',value)
+     add(row,'code',value)
      const fn=declarations.get(n)
      if(fn){
        const badge=unitBadge(row,fn,true)
-       const name=fn.symbol.split('(')[0].split(/::|[.:#]/).pop()
-       const at=fn.column?fn.column-1:value.indexOf(name)
-       const found=name&&at>=0&&value.slice(at,at+name.length)===name
-       const offset=found?at:value.search(/\S|$/)
-       code.textContent=value.slice(0,offset)
-       const marker=add(code,'span','')
-       marker.style.whiteSpace='nowrap'
-       const dot=add(marker,'button','')
-       if(found)marker.append(name)
-       code.append(value.slice(offset+(found?name.length:0)))
-       dot.className='dot'
-       dot.dataset.unit=fn.tests==null?'unknown':fn.tests.length?'found':'none'
-       dot.title=fn.symbol+'() · '+badge.textContent+' in this PR'
-       dot.setAttribute('aria-label',dot.title+' · Show unit test details')
-       dot.onclick=()=>badge.click()
        badge.onclick=()=>{
          const old=patch.querySelector('.fnbar')
          const same=old?.dataset.line===String(n)

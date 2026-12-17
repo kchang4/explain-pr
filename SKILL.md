@@ -31,7 +31,7 @@ Use [example.json](example.json) beside this file as the exact data shape. Repla
 ### Supply complete files
 
 - For each authorized text file, read its entire content at the pinned PR head. Store it once as files[path].head, preserving all newlines. Prefer generating JSON from retrieved source programmatically. For deletion-only hunks provide files[path].base at the comparison base and set side to base on those changes. Use head for replacements. Omit inaccessible, sensitive or binary snapshots and explain the limitation. The viewer falls back to the diff.
-- Set lines to a single positive number or inclusive range such as 77–86 within the chosen snapshot. Split disconnected ranges. Check each against the source. Record the function declaration's one-based line in functions[id].line for inline badges. If the function name appears more than once on the declaration line, set column to the one-based start of the declared name. Use a distinct ID for a different revision. Full files remain in the local viewer. Chat receives the lesson without files, plus questions and selections.
+- Set lines to a single positive number or inclusive range such as 77–86 within the chosen snapshot. Split disconnected ranges. Check each against the source. Record the function declaration's one-based line in functions[id].line for right-side badges. Use a distinct ID for a different revision. Full files remain in the local viewer. Chat receives the lesson without files, plus questions and selections.
 
 ### Annotate functions with unit tests
 
