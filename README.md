@@ -28,4 +28,4 @@ Run `node --test session.test.mjs` to check Jira gating, local access controls a
 
 ## Syntax highlighting
 
-Source files, diffs and unit-test excerpts use the GitHub light style. The viewer bundles [Highlight.js](https://github.com/highlightjs/highlight.js) 11.11.1, its common languages, Lua grammar and GitHub theme from @highlightjs/cdn-assets under the [BSD 3-Clause license](vendor/LICENSE). Highlighting runs locally. Unsupported languages and files over 1.5 million characters use plain text.
+The viewer opens in dark mode. Use the Dark and Light buttons at the top to switch themes without losing your place. The browser remembers the choice for that viewer origin. Source files, diffs and unit-test excerpts follow the selected GitHub theme. The viewer bundles [Highlight.js](https://github.com/highlightjs/highlight.js) 11.11.1, its common languages, Lua grammar and GitHub theme from @highlightjs/cdn-assets under the [BSD 3-Clause license](vendor/LICENSE). Highlighting runs locally. Unsupported languages and files over 1.5 million characters use plain text.

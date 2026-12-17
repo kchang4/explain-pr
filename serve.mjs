@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os'
 import {pathToFileURL} from 'node:url'
 
 const page = readFileSync(new URL('viewer.html', import.meta.url))
-const assets = new Map(['highlight.min.js','lua.min.js','github.min.css'].map(name=>{
+const assets = new Map(['highlight.min.js','lua.min.js','github.min.css','github-dark.min.css'].map(name=>{
   const path='/vendor/'+name
   return [path,readFileSync(new URL('.'+path,import.meta.url))]
 }))
