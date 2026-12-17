@@ -25,7 +25,7 @@
     },
     {
       "title": "Check for a receipt",
-      "caption": "Look up the order before charging.",
+      "caption": "If the order already has a receipt, the customer skips a second charge.",
       "file": "payments.ts · pay",
       "url": "",
       "detail": "A stored receipt ends the request early. If none exists, charge the card and save the receipt.",
@@ -79,7 +79,8 @@
       ],
       "diff": "+ const saved = await receipts.find(orderId)\n+ if (saved) return saved",
       "url": "",
-      "functionId": "payments.pay"
+      "functionId": "payments.pay",
+      "reason": "The saved receipt proves the first payment succeeded."
     },
     {
       "file": "payments.ts",

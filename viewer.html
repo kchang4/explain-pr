@@ -150,6 +150,13 @@ aside header{gap:8px}
 #patch .hljs-comment{color:light-dark(#59636e,#9faebb)}
 #sourceView{background:light-dark(#fff,#0d1117)}
 #patch pre,#patch .line code{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+.fileOrder{font-size:12px;color:light-dark(#465b59,#afbeca);padding:5px 2px 8px 13px}
+.file .edit{display:grid;grid-template-columns:28px 1fr;gap:3px 10px;align-items:start}
+.edit .ordinal{grid-row:1/4;display:grid;place-items:center;height:28px;border-radius:50%;font:600 14px system-ui;background:light-dark(#ddf4ea,#173b39);color:light-dark(#12665c,#78e3cd)}
+.edit[aria-pressed=true] .ordinal{background:light-dark(#08685e,#78e3cd);color:light-dark(#fff,#0d1117)}
+.edit .reason{grid-column:2;font:13px/1.4 system-ui;color:light-dark(#465b59,#afbeca)}
+#patch .trail{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:14px}
+.trail span{color:light-dark(#08685e,#78e3cd)}
 </style>
 <main id="lesson">
 <div id="topbar"><nav id="links"></nav>
@@ -477,6 +484,11 @@ function wireChanges(d){
    for(const el of list.querySelectorAll('.edit'))el.setAttribute('aria-pressed',el===row)
    $('detail').hidden=true
    sourceFile(c.file,c)
+   const trail=document.createElement('div')
+   trail.className='trail'
+   add(trail,'span',row.dataset.scope)
+   add(trail,'b','›  '+row.dataset.number+'. '+c.summary)
+   patch.prepend(trail)
    const location=[c.file,c.lines].filter(Boolean).join(':')+' · '+c.symbol
    patch.dataset.context=location+' · '+c.summary
    const fn=changedFunction(c)
@@ -509,7 +521,7 @@ function wireChanges(d){
  }
  function filter(step){
    const subset=step?edits.filter(c=>c.steps.includes(step.id)):edits
-   $('scope').textContent=(step?'Related changes':'Code changes')+' · '+subset.length
+   $('scope').textContent=(step?'Step '+(d.steps.indexOf(step)+1)+' · '+step.title:'Code changes')+' · '+subset.length
    $('all').textContent='All changes ('+edits.length+')'
    list.replaceChildren();list.scrollTop=0
    patch.replaceChildren();delete patch.dataset.context
@@ -545,12 +557,17 @@ function wireChanges(d){
          add(patch,'p','Open a file to browse its source and changes.')
        }
      }
-     for(const c of entries){
+     add(group,'div','In file order').className='fileOrder'
+     for(const [index,c] of entries.entries()){
        const row=add(group,'button','')
        row.className='edit'
        row.title=file
+       row.dataset.scope=step?'Step '+(d.steps.indexOf(step)+1)+' · '+step.title:parts.length?file.split('/').pop():file
+       row.dataset.number=index+1
+       add(row,'span',index+1).className='ordinal'
        add(row,'span','L'+c.lines)
        add(row,'b',c.summary)
+       if(c.reason)add(row,'span',c.reason).className='reason'
        row.onclick=()=>show(c,row)
      }
    }
